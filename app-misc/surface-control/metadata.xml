@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>nick@nickrobison.com</email>
+		<name>Nick Robison</name>
+	</maintainer>
+	<longdescription lang="en">
+		surface-control provides the surface command-line utility for
+		controlling various aspects of Microsoft Surface devices on Linux,
+		such as the discrete GPU, the Surface Book 2 detachment system (DTX),
+		and the platform profile. It acts as a unified front-end to the
+		relevant sysfs attributes and special devices, and requires the
+		surface-aggregator module (for example from sys-kernel/surface-sources)
+		to be available.
+	</longdescription>
+	<use>
+		<flag name="fish-completion">Install fish shell completion</flag>
+	</use>
+	<upstream>
+		<remote-id type="github">linux-surface/surface-control</remote-id>
+	</upstream>
+</pkgmetadata>
