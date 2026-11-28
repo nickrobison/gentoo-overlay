@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>nick@nickrobison.com</email>
+		<name>Nick Robison</name>
+	</maintainer>
+	<longdescription>
+		Gentoo kernel sources carrying the linux-surface patchset for Microsoft
+		Surface devices. The patchset is fetched from a pinned upstream commit
+		instead of being vendored into files/.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">linux-surface/linux-surface</remote-id>
+	</upstream>
+</pkgmetadata>
