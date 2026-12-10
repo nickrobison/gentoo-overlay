@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>nick@nickrobison.com</email>
+		<name>Nick Robison</name>
+	</maintainer>
+	<longdescription lang="en">
+		rtk is a command-line proxy that filters and compresses the output of
+		common developer commands (git, cargo, npm, pytest, docker, kubectl and
+		many more) before it reaches an LLM coding agent, cutting the tokens the
+		agent reads by up to 90%. It works through agent hooks and, with the
+		engine feature, adds a pipeline layer for further compression. Savings
+		are tracked locally and shown by "rtk gain".
+	</longdescription>
+	<use>
+		<flag name="engine">Link the BUSL-1.1 rtk-engine and enable pipeline
+			support (the upstream default). Disable for an Apache-2.0-only
+			build.</flag>
+	</use>
+	<upstream>
+		<remote-id type="github">rtk-ai/rtk</remote-id>
+	</upstream>
+</pkgmetadata>
