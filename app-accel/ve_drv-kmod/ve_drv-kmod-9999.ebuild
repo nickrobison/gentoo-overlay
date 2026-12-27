@@ -26,6 +26,9 @@ PATCHES=(
 	# to Gen1 on failure. Cards that take longer to reappear get
 	# stranded at Gen1 -- poll instead (uses wait_after_vereset_sec).
 	"${FILESDIR}"/0005-main-c-poll-pci-link-after-fw-update-restart.patch
+	# Optional fail-closed guard for reset/FW update and link retraining.
+	# Default is 0; enable at module load with disable_link_recovery=1.
+	"${FILESDIR}"/0006-add-disable-link-recovery-guard.patch
 )
 
 src_prepare() {
