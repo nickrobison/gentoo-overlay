@@ -33,6 +33,12 @@ PATCHES=(
 	# level 1 skips only the execute write, level 2 skips all notify writes.
 	# Both preserve the upstream 2-second delay for comparable timing.
 	"${FILESDIR}"/0007-add-skip-vmc-fw-notify.patch
+	# Default-off VE1 probe-stage isolation. Stages 1-3 stop before SBus,
+	# after SBus, or after SerDes, before VMC notify or Gen3 retraining.
+	# Armed mode blocks reset/recovery and requires skip_fw_update=0,
+	# disable_link_recovery=0, skip_vmc_fw_notify=0. Probe failure can leave
+	# the module registered; use a reboot between stages, never a blind unload.
+	"${FILESDIR}"/0008-add-ve1-fw-stage-isolation.patch
 )
 
 src_prepare() {
