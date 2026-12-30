@@ -1,0 +1,147 @@
+From: Nick Robison <nick@nickrobison.com>
+Subject: [PATCH] app-accel/ve_drv-kmod: add VE1 VMC setup stage
+
+Add stage 4 to ve1_fw_stop_stage for offline diagnosis.
+
+Stage 4 performs the two VMC setup writes, logs SPI control and link
+state before setup, immediately after setup, and after two seconds, then
+stops before SPI execute or Gen3 retraining. Normal mode is unchanged.
+
+Signed-off-by: Nick Robison <nick@nickrobison.com>
+---
+--- a/src/main_ve1.c
++++ b/src/main_ve1.c
+@@ -39,12 +39,11 @@
+ MODULE_PARM_DESC(skip_fw_update,
+ 	"If this parameter is not zero, driver will skip FW Update in probe.");
+ 
+-/* Diagnostic: stop VE1 probe firmware updates at a pre-notify stage */
++/* Diagnostic: stop VE1 probe firmware updates at an isolated stage */
+ int ve1_fw_stop_stage;
+ module_param(ve1_fw_stop_stage, int, 0444);
+ MODULE_PARM_DESC(ve1_fw_stop_stage,
+-	"0=normal, 1=before SBus, 2=after SBus, 3=after SerDes; "
+-	"armed mode blocks notify, retrain, reset and recovery");
++	"0=normal, 1=before SBus, 2=after SBus, 3=after SerDes, 4=after VMC setup; armed mode blocks later stages, reset and recovery");
+ 
+ static int ve1_fill_hw_info(struct ve_dev *vedev)
+ {
+@@ -374,9 +373,9 @@
+ 
+ static int ve1_init_fwupdate(struct ve_dev *vedev)
+ {
+-	if (ve1_fw_stop_stage < 0 || ve1_fw_stop_stage > 3) {
++	if (ve1_fw_stop_stage < 0 || ve1_fw_stop_stage > 4) {
+ 		pdev_err(vedev->pdev,
+-			"invalid ve1_fw_stop_stage=%d; expected 0-3\n",
++			"invalid ve1_fw_stop_stage=%d; expected 0-4\n",
+ 			ve1_fw_stop_stage);
+ 		return -EINVAL;
+ 	}
+--- a/src/firmware_ve1.c
++++ b/src/firmware_ve1.c
+@@ -526,10 +526,32 @@
+ 	return -EINVAL;
+ }
+ 
++static void ve1_fw_log_link_state(struct ve_dev *vedev, const char *stage);
++static int ve1_fw_stage_stop(struct ve_dev *vedev, const char *stage);
++
++/* Decode using the MSL SPI masks; firmware-notify semantics are unconfirmed. */
++static void ve1_fw_log_spi_state(struct ve_dev *vedev, const char *stage)
++{
++	uint64_t control = 0;
++	unsigned int access_finish;
++	unsigned int err_code;
++
++	ve_bar2_read64(vedev, 0x01400190, &control);
++	access_finish = (control & 0x4000000000000000ULL) ? 1 : 0;
++	err_code = (control & 0x00ff000000000000ULL) >> 48;
++
++	pdev_info(vedev->pdev,
++		"VE1 FW SPI %s: control=%016llx access_finish=%u err_code=%02x\n",
++		stage, (unsigned long long)control, access_finish, err_code);
++}
++
+ static int ve_notify_vmc_of_fw_update(struct ve_dev *vedev)
+ {
+ 	pdev_trace(vedev->pdev);
+ 
++	if (ve1_fw_stop_stage == 4)
++		ve1_fw_log_spi_state(vedev, "notify-entry");
++
+ 	if (skip_vmc_fw_notify < 0 || skip_vmc_fw_notify > 2) {
+ 		pdev_err(vedev->pdev,
+ 			"invalid skip_vmc_fw_notify=%d; expected 0-2\n",
+@@ -541,12 +563,28 @@
+ 		pdev_warn(vedev->pdev,
+ 			"VMC FW notify writes blocked by skip_vmc_fw_notify=2\n");
+ 	} else {
++		if (ve1_fw_stop_stage == 4)
++			pdev_info(vedev->pdev,
++				"VE1 FW SPI setup write 0x01400190=0x8000000000200002\n");
+ 		/* Set SPI register */
+ 		ve_bar2_write64(vedev, 0x01400190, 0x8000000000200002);
+ 
++		if (ve1_fw_stop_stage == 4)
++			pdev_info(vedev->pdev,
++				"VE1 FW SPI setup write 0x01400198=0x0000010000000100\n");
+ 		/* Set SPI register */
+ 		ve_bar2_write64(vedev, 0x01400198, 0x0000010000000100);
+ 
++		if (ve1_fw_stop_stage == 4) {
++			ve1_fw_log_spi_state(vedev, "after-setup");
++			ve1_fw_log_link_state(vedev, "after-setup");
++			ssleep(2);
++			ve1_fw_log_spi_state(vedev, "after-setup-2s");
++			pdev_info(vedev->pdev,
++				"VE1 FW SPI execute blocked by stage 4\n");
++			return ve1_fw_stage_stop(vedev, "after-vmc-setup-2s");
++		}
++
+ 		if (skip_vmc_fw_notify == 1) {
+ 			pdev_warn(vedev->pdev,
+ 				"VMC FW notify execute blocked by skip_vmc_fw_notify=1\n");
+@@ -614,7 +652,7 @@
+ {
+ 	ve1_fw_log_link_state(vedev, stage);
+ 	pdev_warn(vedev->pdev,
+-		"VE1 FW stage stop=%d (%s): VMC notify, Gen3 target/retrain, reset and recovery blocked\n",
++		"VE1 FW stage stop=%d (%s): remaining firmware/notify writes, Gen3 target/retrain, reset and recovery blocked\n",
+ 		ve1_fw_stop_stage, stage);
+ 
+ 	return -ECANCELED;
+@@ -641,9 +679,13 @@
+ 	}
+ 
+ 	if (ve1_fw_stop_stage) {
+-		pdev_info(pdev,
+-			"VE1 FW stage %d armed: initial Gen1 target is allowed; VMC notify, Gen3 target/retrain, reset and recovery are blocked\n",
+-			ve1_fw_stop_stage);
++		if (ve1_fw_stop_stage == 4)
++			pdev_info(pdev,
++				"VE1 FW stage 4 armed: initial Gen1 target and VMC setup writes are allowed; SPI execute, Gen3 target/retrain, reset and recovery are blocked\n");
++		else
++			pdev_info(pdev,
++				"VE1 FW stage %d armed: initial Gen1 target is allowed; VMC notify, Gen3 target/retrain, reset and recovery are blocked\n",
++				ve1_fw_stop_stage);
+ 		ve1_fw_log_link_state(vedev, "fw-entry");
+ 	}
+ 
+@@ -671,12 +713,14 @@
+ 	if (ve1_fw_stop_stage == 3)
+ 		return ve1_fw_stage_stop(vedev, "after-serdes");
+ 
+-	/* Fail closed before every later hazardous stage when armed. */
+-	if (ve1_fw_stop_stage)
++	/* Stages 1-3 stop here; stage 4 continues to setup writes only. */
++	if (ve1_fw_stop_stage && ve1_fw_stop_stage != 4)
+ 		return ve1_fw_stage_stop(vedev, "before-vmc-notify");
+ 
+ 	/* (2-6) Complete FW Update */
+ 	err = ve_notify_vmc_of_fw_update(vedev);
++	if (err == -ECANCELED && ve1_fw_stop_stage)
++		return err;
+ 	if (err)
+ 		return -EIO;
+ 

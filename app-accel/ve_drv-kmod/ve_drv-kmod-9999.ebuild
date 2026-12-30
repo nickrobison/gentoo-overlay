@@ -39,6 +39,10 @@ PATCHES=(
 	# disable_link_recovery=0, skip_vmc_fw_notify=0. Probe failure can leave
 	# the module registered; use a reboot between stages, never a blind unload.
 	"${FILESDIR}"/0008-add-ve1-fw-stage-isolation.patch
+	# Stage 4 performs the VMC setup writes, waits two seconds, logs SPI
+	# control and link state, then stops before SPI execute or Gen3 retraining.
+	# Default is 0; no execute-stage test is included.
+	"${FILESDIR}"/0009-add-ve1-fw-stage4-setup.patch
 )
 
 src_prepare() {
