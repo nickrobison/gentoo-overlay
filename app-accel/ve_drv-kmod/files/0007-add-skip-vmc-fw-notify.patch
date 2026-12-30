@@ -1,0 +1,68 @@
+--- a/src/firmware_ve1.c
++++ b/src/firmware_ve1.c
+@@ -530,16 +530,33 @@
+ {
+ 	pdev_trace(vedev->pdev);
+ 
+-	/* Set SPI register */
+-	ve_bar2_write64(vedev, 0x01400190, 0x8000000000200002);
++	if (skip_vmc_fw_notify < 0 || skip_vmc_fw_notify > 2) {
++		pdev_err(vedev->pdev,
++			"invalid skip_vmc_fw_notify=%d; expected 0-2\n",
++			skip_vmc_fw_notify);
++		return -EINVAL;
++	}
+ 
+-	/* Set SPI register */
+-	ve_bar2_write64(vedev, 0x01400198, 0x0000010000000100);
++	if (skip_vmc_fw_notify == 2) {
++		pdev_warn(vedev->pdev,
++			"VMC FW notify writes blocked by skip_vmc_fw_notify=2\n");
++	} else {
++		/* Set SPI register */
++		ve_bar2_write64(vedev, 0x01400190, 0x8000000000200002);
+ 
+-	/* Execute SPI command */
+-	ve_bar2_write64(vedev, 0x01420190, 0x0800000000000000);
++		/* Set SPI register */
++		ve_bar2_write64(vedev, 0x01400198, 0x0000010000000100);
+ 
+-	/* Wait 2 sec */
++		if (skip_vmc_fw_notify == 1) {
++			pdev_warn(vedev->pdev,
++				"VMC FW notify execute blocked by skip_vmc_fw_notify=1\n");
++		} else {
++			/* Execute SPI command */
++			ve_bar2_write64(vedev, 0x01420190, 0x0800000000000000);
++		}
++	}
++
++	/* Wait 2 sec in all modes to preserve diagnostic timing */
+ 	ssleep(2);
+ 
+ 	return 0;
+--- a/src/internal.h
++++ b/src/internal.h
+@@ -398,6 +398,7 @@
+ extern int panic_on_pci_access_exception;
+ extern int wait_after_vereset_sec;
+ extern int disable_link_recovery;
++extern int skip_vmc_fw_notify;
+ #if defined(_VE_ARCH_VE3_)
+ #include "internal_ve3.h"
+ #elif defined(_VE_ARCH_VE1_)
+--- a/src/main.c
++++ b/src/main.c
+@@ -201,6 +201,12 @@
+ MODULE_PARM_DESC(disable_link_recovery,
+ 	"If non-zero, block link speed changes, retraining and reset/FW recovery");
+ 
++/* Diagnostic: skip VMC firmware-update notification writes */
++int skip_vmc_fw_notify;
++module_param(skip_vmc_fw_notify, int, 0444);
++MODULE_PARM_DESC(skip_vmc_fw_notify,
++	"0=normal, 1=skip VMC notify execute, 2=skip all VMC notify writes");
++
+ 
+ /* Overwrite number of cores */
+ static int ow_num_of_core;

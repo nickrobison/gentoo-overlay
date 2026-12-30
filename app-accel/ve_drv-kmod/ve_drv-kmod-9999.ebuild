@@ -29,6 +29,10 @@ PATCHES=(
 	# Optional fail-closed guard for reset/FW update and link retraining.
 	# Default is 0; enable at module load with disable_link_recovery=1.
 	"${FILESDIR}"/0006-add-disable-link-recovery-guard.patch
+	# Diagnose the post-SerDes VMC SPI-notify NMI window. Default is 0;
+	# level 1 skips only the execute write, level 2 skips all notify writes.
+	# Both preserve the upstream 2-second delay for comparable timing.
+	"${FILESDIR}"/0007-add-skip-vmc-fw-notify.patch
 )
 
 src_prepare() {
